@@ -224,26 +224,37 @@ static void* http_client_worker(void *arg) {
         char resp_body[16384];
         size_t off = 0;
         int n = snprintf(resp_body + off, sizeof(resp_body) - off, "{\"status\":\"success\",\"rows\":[");
-        if (n > 0) off += (size_t)n;
+        if (n > 0 && (size_t)n < sizeof(resp_body) - off) off += (size_t)n;
 
         for (int r_idx = 0; r_idx < qres.row_count && off < sizeof(resp_body) - 256; r_idx++) {
-            n = snprintf(resp_body + off, sizeof(resp_body) - off, "%s{", (r_idx > 0) ? "," : "");
-            if (n > 0) off += (size_t)n;
+            size_t rem = sizeof(resp_body) - off;
+            n = snprintf(resp_body + off, rem, "%s{", (r_idx > 0) ? "," : "");
+            if (n < 0 || (size_t)n >= rem) break;
+            off += (size_t)n;
 
             for (int c_idx = 0; c_idx < qres.column_count && off < sizeof(resp_body) - 256; c_idx++) {
-                n = snprintf(resp_body + off, sizeof(resp_body) - off, "%s\"%s\":\"%s\"",
+                rem = sizeof(resp_body) - off;
+                n = snprintf(resp_body + off, rem, "%s\"%s\":\"%s\"",
                              (c_idx > 0) ? "," : "",
                              qres.columns[c_idx].name,
                              qres.rows[r_idx].fields[c_idx] ? qres.rows[r_idx].fields[c_idx] : "");
-                if (n > 0) off += (size_t)n;
+                if (n < 0 || (size_t)n >= rem) break;
+                off += (size_t)n;
             }
 
-            n = snprintf(resp_body + off, sizeof(resp_body) - off, "}");
-            if (n > 0) off += (size_t)n;
+            rem = sizeof(resp_body) - off;
+            if (rem > 1) {
+                n = snprintf(resp_body + off, rem, "}");
+                if (n > 0 && (size_t)n < rem) off += (size_t)n;
+            }
         }
 
-        n = snprintf(resp_body + off, sizeof(resp_body) - off, "],\"row_count\":%d}\n", qres.row_count);
-        if (n > 0) off += (size_t)n;
+        if (off < sizeof(resp_body)) {
+            size_t rem = sizeof(resp_body) - off;
+            n = snprintf(resp_body + off, rem, "],\"row_count\":%d}\n", qres.row_count);
+            if (n > 0 && (size_t)n < rem) off += (size_t)n;
+            else resp_body[sizeof(resp_body) - 1] = '\0';
+        }
 
         uint16_t op = (qres.column_count > 0) ? (uint16_t)ARDB_OP_SELECT : (uint16_t)ARDB_OP_UPDATE;
         ardb_audit_log_record(&pctx, op, qres.rows_read, qres.rows_written,
