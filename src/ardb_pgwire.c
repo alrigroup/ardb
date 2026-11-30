@@ -358,12 +358,12 @@ static void* pgwire_client_handler(void *arg) {
     }
 
     uint32_t pkt_len = read_uint32_be(hdr);
-    if (pkt_len > ARDB_PGWIRE_MAX_BUF || pkt_len < 4) {
+    if (pkt_len > ARDB_PGWIRE_MAX_BUF || pkt_len < 8) {
         ar_socket_close(fd);
         return NULL;
     }
 
-    unsigned char *startup_payload = (unsigned char*)malloc(pkt_len - 4);
+    unsigned char *startup_payload = (unsigned char*)malloc((pkt_len - 4) + 1);
     if (!startup_payload) {
         ar_socket_close(fd);
         return NULL;
@@ -381,6 +381,7 @@ static void* pgwire_client_handler(void *arg) {
         ar_socket_close(fd);
         return NULL;
     }
+    startup_payload[pkt_len - 4] = '\0';
 
     uint32_t proto_ver = read_uint32_be(startup_payload);
 
@@ -393,9 +394,9 @@ static void* pgwire_client_handler(void *arg) {
         r = ar_socket_recv(fd, (char*)hdr, 4);
         if (r < 4) { ar_socket_close(fd); return NULL; }
         pkt_len = read_uint32_be(hdr);
-        if (pkt_len > ARDB_PGWIRE_MAX_BUF || pkt_len < 4) { ar_socket_close(fd); return NULL; }
+        if (pkt_len > ARDB_PGWIRE_MAX_BUF || pkt_len < 8) { ar_socket_close(fd); return NULL; }
 
-        startup_payload = (unsigned char*)malloc(pkt_len - 4);
+        startup_payload = (unsigned char*)malloc((pkt_len - 4) + 1);
         if (!startup_payload) { ar_socket_close(fd); return NULL; }
         received = 0;
         while (received < (int)(pkt_len - 4)) {
@@ -403,6 +404,12 @@ static void* pgwire_client_handler(void *arg) {
             if (n <= 0) break;
             received += n;
         }
+        if (received < (int)(pkt_len - 4)) {
+            free(startup_payload);
+            ar_socket_close(fd);
+            return NULL;
+        }
+        startup_payload[pkt_len - 4] = '\0';
         proto_ver = read_uint32_be(startup_payload);
     }
 
