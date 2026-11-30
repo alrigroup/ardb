@@ -1,3 +1,4 @@
+#include <openssl/rand.h>
 /*
  * Copyright (c) 2026 ALRIGROUP and its affiliates.
  * Engineered and maintained by ALRI Development.
@@ -167,8 +168,13 @@ int ardb_auth_generate_token(const char *username, const char *password, const c
 
     ArdbSessionToken *t = &g_tokens[slot];
     memset(t, 0, sizeof(ArdbSessionToken));
+    uint32_t rnd[4] = {0};
+    if (RAND_bytes((unsigned char *)rnd, sizeof(rnd)) != 1) {
+        ar_mutex_unlock(g_auth_mutex);
+        return -1;
+    }
     snprintf(t->token, sizeof(t->token), "ardb_tok_%08x%08x%08x%08x",
-             (uint32_t)rand(), (uint32_t)rand(), (uint32_t)now_ms, (uint32_t)slot);
+             rnd[0], rnd[1], rnd[2], rnd[3]);
 
     snprintf(t->username, sizeof(t->username), "%.63s", matched->username);
     snprintf(t->tenant_id, sizeof(t->tenant_id), "%.63s", matched->tenant_id);

@@ -325,13 +325,6 @@ static void handle_redis_command(ArdbRedisSession *sess, int argc, char **argv) 
             snprintf(sess->prov_ctx.app_token, sizeof(sess->prov_ctx.app_token), "%s", token);
             sess->prov_ctx.timestamp_nanos = ardb_time_now_nanos();
             send_all(fd, "+OK\r\n", 5);
-        } else if (strcmp(token, "postgres") == 0 || strcmp(token, "admin") == 0 || strcmp(token, "123") == 0) {
-            sess->is_authenticated = 1;
-            snprintf(sess->prov_ctx.app_id, sizeof(sess->prov_ctx.app_id), "admin");
-            snprintf(sess->prov_ctx.actor_id, sizeof(sess->prov_ctx.actor_id), "admin");
-            snprintf(sess->prov_ctx.tenant_id, sizeof(sess->prov_ctx.tenant_id), "alrigroup");
-            sess->prov_ctx.timestamp_nanos = ardb_time_now_nanos();
-            send_all(fd, "+OK\r\n", 5);
         } else {
             send_all(fd, "-ERR invalid password\r\n", 23);
         }
@@ -340,6 +333,10 @@ static void handle_redis_command(ArdbRedisSession *sess, int argc, char **argv) 
 
     /* 3. PROVENANCE */
     if (strcasecmp(cmd, "PROVENANCE") == 0) {
+        if (!sess->is_authenticated) {
+            send_all(fd, "-NOAUTH Authentication required.\r\n", 34);
+            return;
+        }
         if (argc < 4) {
             send_all(fd, "-ERR usage: PROVENANCE <app> <actor> <tenant> [token]\r\n", 54);
             return;
@@ -351,7 +348,6 @@ static void handle_redis_command(ArdbRedisSession *sess, int argc, char **argv) 
             snprintf(sess->prov_ctx.app_token, sizeof(sess->prov_ctx.app_token), "%s", argv[4]);
         }
         sess->prov_ctx.timestamp_nanos = ardb_time_now_nanos();
-        sess->is_authenticated = 1;
         send_all(fd, "+OK\r\n", 5);
         return;
     }
