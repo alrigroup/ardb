@@ -503,11 +503,6 @@ static void* pgwire_client_handler(void *arg) {
             snprintf(session.prov_ctx.actor_id, sizeof(session.prov_ctx.actor_id), "%s", validated_user);
             snprintf(session.prov_ctx.app_id, sizeof(session.prov_ctx.app_id), "%s", session.user);
             snprintf(session.prov_ctx.tenant_id, sizeof(session.prov_ctx.tenant_id), "%s", validated_tenant);
-        } else if (strcmp(pass_buf, "123") == 0 || strcmp(pass_buf, "postgres") == 0 || strcmp(pass_buf, "admin") == 0) {
-            snprintf(validated_user, sizeof(validated_user), "%s", session.user);
-            snprintf(validated_tenant, sizeof(validated_tenant), "alrigroup");
-            snprintf(validated_role, sizeof(validated_role), "admin");
-            auth_ok = 1;
         }
     }
     free(pass_buf);
