@@ -753,7 +753,7 @@ static void* pgwire_listen_worker(void *arg) {
     }
 
     ar_socket_reuseaddr(g_pgwire_listen_fd, 1);
-    if (ar_socket_bind(g_pgwire_listen_fd, "0.0.0.0", (uint16_t)port) != 0) {
+    if (ar_socket_bind(g_pgwire_listen_fd, "127.0.0.1", (uint16_t)port) != 0) {
         ar_socket_close(g_pgwire_listen_fd);
         g_pgwire_listen_fd = -1;
         g_pgwire_running = 0;
