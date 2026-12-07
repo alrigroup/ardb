@@ -1,0 +1,20 @@
+ALRIGROUP@APP
+{
+  "spec_version": 3,
+  "target_spec_version": 3,
+  "name": "ardb",
+  "version": "3.0.0",
+  "runtime": "native",
+  "entry": "ardb",
+  "assets": [
+    "ardb.cfg"
+  ],
+  "secrets": [
+    "ARDB_MASTER_KEY"
+  ],
+  "permissions": [
+    "net:listen:5432",
+    "net:listen:6379",
+    "net:listen:5435"
+  ]
+}

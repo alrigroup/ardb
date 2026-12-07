@@ -30,12 +30,12 @@ static void trim(char *s) {
 static void set_defaults(ArdbConfig *cfg) {
     memset(cfg, 0, sizeof(*cfg));
     cfg->server_port = 5432;
-    strncpy(cfg->server_bind, "0.0.0.0", sizeof(cfg->server_bind) - 1);
+    strncpy(cfg->server_bind, "127.0.0.1", sizeof(cfg->server_bind) - 1);
     cfg->max_connections = 1024;
 
     cfg->redis_enabled = 1;
     cfg->redis_port = 6379;
-    strncpy(cfg->redis_bind, "0.0.0.0", sizeof(cfg->redis_bind) - 1);
+    strncpy(cfg->redis_bind, "127.0.0.1", sizeof(cfg->redis_bind) - 1);
 
     strncpy(cfg->backend_host, "embedded://sqlite3-wal2", sizeof(cfg->backend_host) - 1);
     cfg->backend_port = 0;

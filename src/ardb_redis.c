@@ -606,7 +606,7 @@ static void* redis_listen_worker(void *arg) {
     }
 
     ar_socket_reuseaddr(g_redis_listen_fd, 1);
-    if (ar_socket_bind(g_redis_listen_fd, "0.0.0.0", (uint16_t)port) != 0) {
+    if (ar_socket_bind(g_redis_listen_fd, "127.0.0.1", (uint16_t)port) != 0) {
         ar_socket_close(g_redis_listen_fd);
         g_redis_listen_fd = -1;
         g_redis_running = 0;
