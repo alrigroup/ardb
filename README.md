@@ -17,6 +17,8 @@
 
 ---
 
+> **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @alexsanderalri | **License:** ARGLP
+
 ## Overview
 
 **ARDB v2** is the sovereign multi-model persistence and low-latency cache authority for the [ALRIOS](https://github.com/alrigroup/alrios) operating system. It provides an autonomous, embedded multi-model engine written in pure C11 serving both relational SQL (PGWire v3.0 on port 5432) and in-memory cache (Redis RESP on port 6379) with zero external daemon dependencies.
