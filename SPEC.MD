@@ -27,84 +27,84 @@
 13. [High-Concurrency Architecture, WAL2 & Lock-Free Threading](#13-high-concurrency-architecture-wal2--lock-free-threading)
 14. [Error Code Enumeration & Canonical Mitigations](#14-error-code-enumeration--canonical-mitigations)
 15. [Red-Team Cybersec Evaluation Suite & Exploitation Vectors](#15-red-team-cybersec-evaluation-suite--exploitation-vectors)
-16. [Client Libraries & Multi-Language Connection Blueprints](#16-client-libraries--multi-language-connection-blueprints)
-17. [Deterministic Build, Packaging & Homologation Checklist](#17-deterministic-build-packaging--homologation-checklist)
+16. [Client Libraries & Multi-Language Connection Blueprints](#20-client-libraries--multi-language-connection-blueprints)
+17. [Deterministic Build, Packaging & Homologation Checklist](#26-deterministic-build-packaging--homologation-checklist)
 
 ---
 
 ## 1. MISSION, CORE BOUNDARIES & FOUNDATIONAL INVARIANTS
 
 ### 1.1 Scope and System Boundaries
-O **ARDB v2** é o motor soberano unificado de persistência, cache de baixa latência e auditoria forense do ecossistema ALRIOS. A versão 2.0.0 supera definitivamente o modelo legado de simples proxy PostgreSQL, estabelecendo uma engine embutida de dados multi-modelo escrita em C11 capaz de atender simultaneamente demandas relacionais (SQL), chave-valor em memória (Redis) e conexões de rede em grafos sob um consumo de memória basal inferior a 30 MB de RAM.
+**ARDB v2** is the unified sovereign engine of persistence, low-latency cache and forensic auditing of the ALRIOS ecosystem. Version 2.0.0 definitively surpasses the legacy model of a simple PostgreSQL proxy, establishing an embedded multi-model data engine written in C11 capable of simultaneously serving relational demands (SQL), in-memory key-value demands (Redis) and graph network connections under a baseline memory consumption of less than 30 MB of RAM.
 
-O ARDB atua como guardião inegociável da persistência das aplicações ALRIOS, garantindo que:
-- Nenhuma aplicação de terceiros acesse arquivos físicos de banco de dados diretamente.
-- Nenhuma query, leitura ou gravação passe sem identificação estrita do autor e da aplicação de origem.
-- Múltiplas portas de rede nativas sejam disponibilizadas sem a necessidade de instalar daemons adicionais de PostgreSQL, Redis ou MySQL no servidor.
+The ARDB acts as the non-negotiable guardian of the persistence of ALRIOS applications, guaranteeing that:
+- No third-party application accesses physical database files directly.
+- No query, read or write passes without strict identification of the author and of the originating application.
+- Multiple native network ports are made available without the need to install additional PostgreSQL, Redis or MySQL daemons on the server.
 
 ### 1.2 Inviolable Axioms (The Unbreakable Rules)
-Os seguintes axiomas são obrigatórios e verificados por gates de compilação e testes estáticos:
-- **Axiom I (Zero-Unattributed I/O Mandate)**: É terminantemente proibida a execução de qualquer comando (`SELECT`, `INSERT`, `SET`, `HGET`, `MATCH`) sem a apresentação do envelope de proveniência atestado. Toda consulta exige vinculação: `[app_origin, actor_id, tenant_id, timestamp_nanos]`.
-- **Axiom II (Total Read/Write Auditing)**: Todo acesso a dados, inclusive operações idempotentes de leitura (`SELECT`, visualização de registros), gera um rastro forense imutável com contagem precisa de linhas retornadas (`rows_read`) para prevenção ativa de exfiltração silenciosa de dados.
-- **Axiom III (Autonomous Embedded Operation)**: O ARDB opera sem depender de nenhum processo filho ou serviço externo de PostgreSQL (`port 5433`). Toda a persistência relacional é processada pelo motor interno SQLite/WAL2 integrado.
-- **Axiom IV (Physical Namespace Boundary)**: Cada aplicação instalada via `arpm` possui um diretório e banco de dados fisicamente isolados em disco (`/opt/alrios/arcore/storage/<app>/data.db`). É proibido que queries de uma aplicação cruzem limites de namespace de outra aplicação sem declaração explícita de App Group.
-- **Axiom V (Destructive Query Firewall)**: Qualquer tentativa de execução de comandos destrutivos não autorizados (`DROP DATABASE`, `TRUNCATE`, `ALTER SYSTEM`) por conexões comuns é interceptada pelo AST Firewall no nível sintático e abortada com código de erro `42501`.
+The following axioms are mandatory and verified by compilation gates and static tests:
+- **Axiom I (Zero-Unattributed I/O Mandate)**: The execution of any command (`SELECT`, `INSERT`, `SET`, `HGET`, `MATCH`) without the presentation of the attested provenance envelope is strictly forbidden. Every query requires binding: `[app_origin, actor_id, tenant_id, timestamp_nanos]`.
+- **Axiom II (Total Read/Write Auditing)**: All data access, including idempotent read operations (`SELECT`, record viewing), generates an immutable forensic trail with an accurate count of returned rows (`rows_read`) for the active prevention of silent data exfiltration.
+- **Axiom III (Autonomous Embedded Operation)**: The ARDB operates without depending on any child process or external PostgreSQL service (`port 5433`). All relational persistence is processed by the integrated internal SQLite/WAL2 engine.
+- **Axiom IV (Physical Namespace Boundary)**: Each application installed via `arpm` has a directory and database physically isolated on disk (`/opt/alrios/arcore/storage/<app>/data.db`). It is forbidden for queries from one application to cross the namespace boundaries of another application without an explicit App Group declaration.
+- **Axiom V (Destructive Query Firewall)**: Any attempt to execute unauthorized destructive commands (`DROP DATABASE`, `TRUNCATE`, `ALTER SYSTEM`) through ordinary connections is intercepted by the AST Firewall at the syntactic level and aborted with error code `42501`.
 
 ---
 
 ## 2. ENGINEERING DIVISION & MULTI-TEAM LIFECYCLE PHASES
 
-O desenvolvimento do ARDB v2 é dividido em quatro times especializados operando sob o rigoroso protocolo Spec-Driven Development (SDD):
+The development of ARDB v2 is divided into four specialized teams operating under the rigorous Spec-Driven Development (SDD) protocol:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                         ARDB v2 ENGINEERING MATRIX                          │
+│                          ARDB v2 ENGINEERING MATRIX                         │
 ├──────────────────────────┬──────────────────────────────────────────────────┤
-│ TIME 1: STORAGE & WAL    │ Motor embutido SQLite/WAL2, Storage HAL, páginas │
-│ (Physical Engine)        │ de disco, mmap, buffers zero-copy e backups.     │
+│ TIME 1: STORAGE & WAL    │ Embedded SQLite/WAL2 engine, Storage HAL, pages  │
+│ (Physical Engine)        │ on disk, mmap, zero-copy buffers and backups.    │
 ├──────────────────────────┼──────────────────────────────────────────────────┤
-│ TIME 2: PROTOCOLS & AST  │ Parsers PGWire (5432), MySQL (3306), RESP (6379),│
-│ (Wire Handshakes & Query)│ AST Firewall e normalização de comandos SQL.     │
+│ TIME 2: PROTOCOLS & AST  │ PGWire (5432), MySQL (3306), RESP (6379) parsers,│
+│ (Wire Handshakes & Query)│ AST Firewall and SQL command normalization.      │
 ├──────────────────────────┼──────────────────────────────────────────────────┤
-│ TIME 3: PROVENANCE & LOGS│ Identity Binding, rastreamento de leitura/escrita│
-│ (Forensics & Compliance) │ e encadeamento criptográfico SHA-256 contínuo.   │
+│ TIME 3: PROVENANCE & LOGS│ Identity Binding, read/write tracking            │
+│ (Forensics & Compliance) │ and continuous SHA-256 cryptographic chaining.   │
 ├──────────────────────────┼──────────────────────────────────────────────────┤
-│ TIME 4: RED TEAM CYBERSEC│ Fuzzing destrutivo, injeção de SQL, timing,      │
-│ (Adversarial Validation) │ tentativa de query anônima e quebra de cadeia.   │
+│ TIME 4: RED TEAM CYBERSEC│ Destructive fuzzing, SQL injection, timing,      │
+│ (Adversarial Validation) │ anonymous query attempts and chain tampering.    │
 └──────────────────────────┴──────────────────────────────────────────────────┘
 ```
 
 ### 2.1 Chronological Development Phases
 
 #### Phase 1: Physical Storage Engine & Memory HAL (Weeks 1-3)
-- Conclusão do motor de páginas com suporte nativo a WAL2 (Write-Ahead Logging 2.0).
-- Abstração do HAL para operações atômicas `pread` e `pwrite` com zero overhead em Linux e Windows.
-- **Gate de Saída**: Teste de concorrência massiva com 5.000 escritas simultâneas sem corrupção ou travamento `SQLITE_BUSY`.
+- Completion of the page engine with native support for WAL2 (Write-Ahead Logging 2.0).
+- Abstraction of the HAL for atomic `pread` and `pwrite` operations with zero overhead on Linux and Windows.
+- **Exit Gate**: Massive concurrency test with 5,000 simultaneous writes without corruption or `SQLITE_BUSY` locking.
 
 #### Phase 2: Protocol Handshakes & Multi-Model Decoders (Weeks 4-6)
-- Implementação dos listeners de rede nas portas `5432` (PGWire), `3306` (MySQL) e `6379` (RESP Redis).
-- Criação da máquina de estados do PGWire v3.0 com suporte a SSL Negotiation e Extended Query Protocol.
-- **Gate de Saída**: DBeaver, Prisma ORM e `redis-cli` conectando e executando operações básicas sem falhas.
+- Implementation of the network listeners on ports `5432` (PGWire), `3306` (MySQL) and `6379` (RESP Redis).
+- Creation of the PGWire v3.0 state machine with support for SSL Negotiation and Extended Query Protocol.
+- **Exit Gate**: DBeaver, Prisma ORM and `redis-cli` connecting and executing basic operations without failures.
 
 #### Phase 3: Provenance Envelope & Total Audit Subsystem (Weeks 7-9)
-- Implementação do parser de proveniência atestada e injeção de contexto RLS (`alri.actor_id`, `alri.tenant_id`).
-- Implementação do motor de auditoria contínua registrando cada leitura e mutação na blockchain local SHA-256.
-- **Gate de Saída**: 100.000 queries auditadas com integridade da cadeia verificada por `ardb audit verify`.
+- Implementation of the attested provenance parser and injection of RLS context (`alri.actor_id`, `alri.tenant_id`).
+- Implementation of the continuous auditing engine recording every read and mutation in the local SHA-256 blockchain.
+- **Exit Gate**: 100,000 queries audited with chain integrity verified by `ardb audit verify`.
 
 #### Phase 4: Full Red-Team Penetration & Adversarial Certification (Weeks 10-12)
-- O Time 4 submete o ARDB à esteira destrutiva de exploração.
-- Ataques de colisão, tentativa de leitura anônima sem credenciais, injeção de DDL destrutivo e adulteração de arquivos de log no disco.
-- **Critério Rígido**: Qualquer vulnerabilidade de escape de tenant, crash em fuzzing ou perda de rastreabilidade anula a release e exige refatoração imediata.
+- Team 4 submits the ARDB to the destructive exploitation pipeline.
+- Collision attacks, attempts at anonymous reading without credentials, injection of destructive DDL and tampering with log files on disk.
+- **Rigid Criterion**: Any tenant-escape vulnerability, crash under fuzzing or loss of traceability nullifies the release and requires immediate refactoring.
 
 ---
 
 ## 3. MEMORY LAYOUTS, ZERO-COPY PAGES & STORAGE HAL INVARIANTS
 
-Para maximizar a eficiência de I/O em servidores com recursos limitados, o ARDB adota um modelo de buffer pool com páginas de tamanho fixo de 4096 bytes alinhadas a limites de hardware (Memory Page Alignment):
+To maximize I/O efficiency on servers with limited resources, the ARDB adopts a buffer pool model with fixed-size pages of 4096 bytes aligned to hardware limits (Memory Page Alignment):
 
-### 3.1 Primitivos e Constantes de Memória
+### 3.1 Memory Primitives and Constants
 ```c
-#define ARDB_MAGIC_HEADER             0x4152444232565354ULL /* "ARDB2VST" em ASCII */
+#define ARDB_MAGIC_HEADER             0x4152444232565354ULL /* "ARDB2VST" in ASCII */
 #define ARDB_PAGE_SIZE                4096U
 #define ARDB_MAX_CONNECTIONS          1024U
 #define ARDB_MAX_COLUMNS              128U
@@ -117,39 +117,39 @@ Para maximizar a eficiência de I/O em servidores com recursos limitados, o ARDB
 
 ### 3.2 Canonical Data Structures (Packed ABI)
 
-#### 3.2.1 ArdbProvenanceContext (Envelope de Transação)
+#### 3.2.1 ArdbProvenanceContext (Transaction Envelope)
 ```c
 #pragma pack(push, 1)
 typedef struct {
     char     app_id[ARDB_MAX_APP_LEN];           /* Identidade do pacote (ex: "argonge") */
-    char     app_token[128];                     /* Token atestado emitido pelo arcore */
-    char     actor_id[ARDB_MAX_ACTOR_LEN];       /* ID do usuário ou "SYSTEM:<componente>" */
+    char     app_token[128];                     /* Attested token issued by arcore */
+    char     actor_id[ARDB_MAX_ACTOR_LEN];       /* user ID or "SYSTEM:<component>" */
     char     tenant_id[ARDB_MAX_TENANT_LEN];     /* Tenant organizacional */
-    char     client_ip[48];                      /* IP canônico do cliente */
-    uint64_t timestamp_nanos;                    /* Timestamp monotônico atestado */
-    uint8_t  is_system_actor;                    /* 1=Ação interna de cronjob, 0=Usuário humano */
+    char     client_ip[48];                      /* Canonical client IP */
+    uint64_t timestamp_nanos;                    /* Attested monotonic timestamp */
+    uint8_t  is_system_actor;                    /* 1=Internal cronjob action, 0=Human user */
     uint8_t  reserved[7];                        /* Padding de alinhamento 64-bit */
 } ardb_provenance_context_t;
 #pragma pack(pop)
 ```
 
-#### 3.2.2 ArdbAuditBlockRecord (Registro Criptográfico em Disco)
+#### 3.2.2 ArdbAuditBlockRecord (Cryptographic Record on Disk)
 ```c
 #pragma pack(push, 1)
 typedef struct {
-    uint64_t sequence_id;                        /* Sequencial estrito monotônico */
-    uint64_t timestamp_nanos;                    /* Timestamp da transação */
-    char     app_id[ARDB_MAX_APP_LEN];           /* Origem da aplicação */
-    char     actor_id[ARDB_MAX_ACTOR_LEN];       /* Ator responsável */
+    uint64_t sequence_id;                        /* Strict monotonic sequence */
+    uint64_t timestamp_nanos;                    /* Transaction timestamp */
+    char     app_id[ARDB_MAX_APP_LEN];           /* Application origin */
+    char     actor_id[ARDB_MAX_ACTOR_LEN];       /* Responsible actor */
     char     tenant_id[ARDB_MAX_TENANT_LEN];     /* Contexto de isolamento */
     uint16_t operation_type;                     /* 1=SELECT, 2=INSERT, 3=UPDATE, 4=DELETE, 5=REDIS_SET */
     uint32_t rows_read;                          /* Quantidade exata de linhas inspecionadas/lidas */
     uint32_t rows_written;                       /* Quantidade exata de linhas mutadas */
-    uint32_t execution_time_us;                  /* Tempo total de execução em microssegundos */
+    uint32_t execution_time_us;                  /* Total execution time in microseconds */
     uint8_t  previous_block_hash[32];            /* SHA-256 do bloco N-1 */
     uint8_t  current_block_hash[32];             /* SHA-256 deste bloco completo */
     uint32_t query_len;                          /* Comprimento do SQL bruto */
-    /* Imediatamente seguido pelos bytes da query: char query_raw[query_len] */
+    /* Immediately followed by the query bytes: char query_raw[query_len] */
 } ardb_audit_block_record_t;
 #pragma pack(pop)
 ```
@@ -158,25 +158,25 @@ typedef struct {
 
 ## 4. UNIVERSAL MULTI-MODEL ARCHITECTURE ("ONE ENGINE, MULTIPLE PERSONALITIES")
 
-O ARDB expõe nativamente três portas de rede TCP e uma interface IPC local para comunicação inter-processos:
+The ARDB natively exposes three TCP network ports and one local IPC interface for inter-process communication:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                          PORT & PROTOCOL TAXONOMY                           │
+│                           PORT & PROTOCOL TAXONOMY                          │
 ├─────────┬──────────────────────────┬────────────────────────────────────────┤
-│ PORTA   │ PROTOCOLO SUPORTADO      │ CASO DE USO TÉCNICO                    │
+│ PORT    │ SUPPORTED PROTOCOL       │ TECHNICAL USE CASE                     │
 ├─────────┼──────────────────────────┼────────────────────────────────────────┤
-│ 5432    │ PostgreSQL Wire v3.0     │ Clientes relacionais SQL, DBeaver,     │
-│         │ (PGWire Standard)        │ ORMs modernos (Prisma, TypeORM, Drizzle)│
+│ 5432    │ PostgreSQL Wire v3.0     │ Relational SQL clients, DBeaver,       │
+│         │ (PGWire Standard)        │ modern ORMs (Prisma, TypeORM, Drizzle) │
 ├─────────┼──────────────────────────┼────────────────────────────────────────┤
-│ 3306    │ MySQL Client/Server      │ Clientes legados MySQL, WordPress,     │
-│         │ Protocol (v10 Handshake) │ migração simplificada de bancos PHP/Go │
+│ 3306    │ MySQL Client/Server      │ Legacy MySQL clients, WordPress,       │
+│         │ Protocol (v10 Handshake) │ simplified PHP/Go database migration   │
 ├─────────┼──────────────────────────┼────────────────────────────────────────┤
-│ 6379    │ Redis RESP v2 / v3       │ Cache in-memory ultrarrápido, filas,   │
-│         │ (REdis Serialization)    │ contadores de rate limit, Pub/Sub, TTL │
+│ 6379    │ Redis RESP v2 / v3       │ Ultra-fast in-memory cache, queues,    │
+│         │ (REdis Serialization)    │ rate-limit counters, Pub/Sub, TTL      │
 ├─────────┼──────────────────────────┼────────────────────────────────────────┤
-│ 9500    │ ALRIOS IPC Protocol      │ Motor de Grafos nativo, consultas de   │
-│ (ou Sock│ (Binary Framed IPC)      │ vértices/arestas sem JOINs SQL lentos  │
+│ 9500    │ ALRIOS IPC Protocol      │ Native graph engine, queries for       │
+│ (or Sock│ (Binary Framed IPC)      │ vertices/edges without slow SQL JOINs  │
 └─────────┴──────────────────────────┴────────────────────────────────────────┘
 ```
 
@@ -184,21 +184,21 @@ O ARDB expõe nativamente três portas de rede TCP e uma interface IPC local par
 
 ## 5. PROTOCOL LAYER 1: POSTGRESQL WIRE PROTOCOL v3.0 PARSER & STATE MACHINE
 
-O módulo `ardb_pgwire.c` implementa o protocolo de conexão do PostgreSQL v3.0 conforme padronizado pela RFC de rede do Postgres:
+The `ardb_pgwire.c` module implements the PostgreSQL v3.0 connection protocol as standardized by the Postgres network RFC:
 
-### 5.1 Máquina de Estados do Handshake PGWire
+### 5.1 PGWire Handshake State Machine
 ```
-[ CLIENTE ]                                       [ ARDB SERVER (5432) ]
+[ CLIENT ]                                        [ ARDB SERVER (5432) ]
      │                                                     │
      │ 1. SSLRequest (Packet Len=8, Code=80877103)         │
      ├────────────────────────────────────────────────────▶│
-     │ 2. Resposta 'N' (Não exige SSL no loopback)         │
+     │2. Response 'N' (SSL not required on loopback)       │
      │◀────────────────────────────────────────────────────┤
      │                                                     │
      │ 3. StartupMessage (v3.0, user, database, options)   │
      ├────────────────────────────────────────────────────▶│
-     │                                                     │ 4. Valida Proveniência
-     │                                                     │    Parse de app e actor
+     │                                                     │4. Verifies Provenance 
+     │                                                     │    Parse app and actor 
      │ 5. AuthenticationOk ('R', Len=8, Status=0)          │
      │◀────────────────────────────────────────────────────┤
      │ 6. ParameterStatus ('S', client_encoding = UTF8)    │
@@ -208,13 +208,13 @@ O módulo `ardb_pgwire.c` implementa o protocolo de conexão do PostgreSQL v3.0 
      │                                                     │
      ▼                                                     ▼
 ═════════════════════════════════════════════════════════════════════════════
-                       EXECUÇÃO DE QUERIES (SIMPLE QUERY)
+EXECUTION OF QUERIES (SIMPLE QUERY)
 ═════════════════════════════════════════════════════════════════════════════
      │                                                     │
-     │ 8. Query ('Q', "SELECT * FROM alunos")              │
+     │ 8. Query ('Q', "SELECT * FROM pupils")              │
      ├────────────────────────────────────────────────────▶│ 9. AST Firewall:
-     │                                                     │    Injeta alri.tenant_id
-     │                                                     │    Grava Audit Log (READ)
+     │                                                     │    Adds alri.tenant_id  
+     │                                                     │    Write Audit Log (READ)
      │ 10. RowDescription ('T', num_fields, col_metadata) │
      │◀────────────────────────────────────────────────────┤
      │ 11. DataRow ('D', field_values...)                  │
@@ -225,12 +225,12 @@ O módulo `ardb_pgwire.c` implementa o protocolo de conexão do PostgreSQL v3.0 
      │◀────────────────────────────────────────────────────┤
 ```
 
-### 5.2 Estrutura C11 de Decodificação de Mensagem PGWire
+### 5.2 C11 Structure for PGWire Message Decoding
 ```c
 typedef struct {
     char message_type;                           /* 'Q', 'P', 'B', 'E', 'S', 'X' */
-    uint32_t length;                             /* Tamanho total em Network Byte Order */
-    uint8_t *payload;                            /* Ponteiro para os dados brutos */
+    uint32_t length;                             /* Total size in Network Byte Order */
+    uint8_t *payload;                            /* Pointer to the raw data */
 } ardb_pgwire_msg_t;
 
 int ardb_pgwire_read_message(int socket_fd, ardb_pgwire_msg_t *out_msg) {
@@ -301,7 +301,7 @@ int ardb_pgwire_send_data_row(int fd, int col_count, char **values, const size_t
 
     for (int i = 0; i < col_count; ++i) {
         if (!values[i]) {
-            /* NULL representação: int32 -1 */
+            /* NULL representation: int32 -1 */
             pos += ardb_net_write_u32_be(buf + pos, 0xFFFFFFFFU);
         } else {
             pos += ardb_net_write_u32_be(buf + pos, (uint32_t)lengths[i]);
@@ -350,28 +350,28 @@ int ardb_pgwire_send_ready_for_query(int fd, char tx_status) {
 
 ## 6. PROTOCOL LAYER 2: MYSQL CLIENT/SERVER PROTOCOL IMPLEMENTATION
 
-Para aplicações e drivers que utilizam o protocolo MySQL (como ferramentas legado e ORMs configurados com dialeto MySQL), o ARDB disponibiliza um listener na porta `3306`:
+For applications and drivers that use the MySQL protocol (such as legacy tools and ORMs configured with the MySQL dialect), the ARDB provides a listener on port `3306`:
 
-### 6.1 Handshake Inicial do MySQL (v10 Protocol)
-1. O servidor ARDB envia o pacote `HandshakeV10` contendo:
+### 6.1 Initial MySQL Handshake (v10 Protocol)
+1. The ARDB server sends the `HandshakeV10` packet containing:
    - Protocol version: `10`
    - Server version: `8.0.32-ALRIOS-ARDB`
-   - Connection ID monotônico
-   - Auth-plugin-data (salt aleatório de 20 bytes)
+   - Monotonic Connection ID
+   - Auth-plugin-data (random 20-byte salt)
    - Capability flags (`CLIENT_LONG_PASSWORD`, `CLIENT_PROTOCOL_41`, `CLIENT_SECURE_CONNECTION`).
-2. O cliente responde com `HandshakeResponse41` com as credenciais.
-3. O ARDB valida o usuário/tenant e envia o pacote `OK_Packet`.
+2. The client responds with `HandshakeResponse41` with the credentials.
+3. The ARDB validates the user/tenant and sends the `OK_Packet` packet.
 
-### 6.2 Normalização de Queries SQL MySQL
-O AST Router converte peculiaridades sintáticas do MySQL para execução uniforme no motor embutido:
-- Converte acentos graves de identificador (`` `tabela` ``) para aspas duplas padrão SQL (`"tabela"`).
-- Normaliza cláusulas `LIMIT offset, count` para o padrão ISO `LIMIT count OFFSET offset`.
+### 6.2 Normalization of MySQL SQL Queries
+The AST Router converts syntactic peculiarities of MySQL into uniform execution in the embedded engine:
+- Converts identifier backticks (`` `tabela` ``) to standard SQL double quotes (`"tabela"`).
+- Normalizes `LIMIT offset, count` clauses to the ISO standard `LIMIT count OFFSET offset`.
 
-### 6.3 Estrutura C11 do Parser de Pacotes MySQL
+### 6.3 C11 Structure of the MySQL Packet Parser
 ```c
 typedef struct {
-    uint32_t payload_length;                     /* 3 bytes inteiros em little-endian */
-    uint8_t  sequence_id;                        /* Número sequencial de pacote */
+    uint32_t payload_length;                     /* 3 whole bytes in little-endian */
+    uint8_t  sequence_id;                        /* Packet sequence number */
     uint8_t  command_byte;                       /* 0x03=COM_QUERY, 0x01=COM_QUIT, 0x0e=COM_PING */
     uint8_t *payload_data;
 } ardb_mysql_packet_t;
@@ -421,24 +421,24 @@ int ardb_mysql_send_ok_packet(int fd, uint8_t seq_id, uint64_t affected_rows, ui
 
 ## 7. PROTOCOL LAYER 3: REDIS RESP ENGINE (IN-MEMORY CACHE, PUB/SUB & TTL)
 
-Na porta `6379`, o ARDB implementa a especificação completa do protocolo RESP (REdis Serialization Protocol), permitindo que bibliotecas como `ioredis` ou `redis-py` utilizem o ARDB como servidor de cache ultrarrápido sem necessidade de instalar o daemon Redis:
+On port `6379`, the ARDB implements the complete specification of the RESP protocol (REdis Serialization Protocol), allowing libraries such as `ioredis` or `redis-py` to use the ARDB as an ultra-fast cache server without the need to install the Redis daemon:
 
-### 7.1 Tipos de Dados RESP v2 Suportados
-- **Simple Strings**: Prefixo `+` (ex: `+OK\r\n`)
-- **Errors**: Prefixo `-` (ex: `-ERR Unknown Command\r\n`)
-- **Integers**: Prefixo `:` (ex: `:1000\r\n`)
-- **Bulk Strings**: Prefixo `$` (ex: `$4\r\ntest\r\n`)
-- **Arrays**: Prefixo `*` (ex: `*2\r\n$3\r\nGET\r\n$4\r\nuser\r\n`)
+### 7.1 RESP v2 Data Types Supported
+- **Simple Strings**: Prefix `+` (e.g.: `+OK\r\n`)
+- **Errors**: Prefix `-` (e.g.: `-ERR Unknown Command\r\n`)
+- **Integers**: Prefix `:` (e.g.: `:1000\r\n`)
+- **Bulk Strings**: Prefix `$` (e.g.: `$4\r\ntest\r\n`)
+- **Arrays**: Prefix `*` (e.g.: `*2\r\n$3\r\nGET\r\n$4\r\nuser\r\n`)
 
-### 7.2 Motor de Cache Hash-Table em C11 (Lock-Free Read / Atomic CAS Write)
-O motor de cache em memória mantém um dicionário indexado com descarte de expiração TTL automático:
+### 7.2 Hash-Table Cache Engine in C11 (Lock-Free Read / Atomic CAS Write)
+The in-memory cache engine maintains an indexed dictionary with automatic TTL expiration discarding:
 
 ```c
 typedef struct ardb_cache_slot {
     char *key;
     uint8_t *value;
     size_t value_len;
-    uint64_t expires_at_nanos;                  /* 0 = Sem expiração */
+    uint64_t expires_at_nanos;                  /* 0 = No expiration */
     struct ardb_cache_slot *next;
 } ardb_cache_slot_t;
 
@@ -449,7 +449,7 @@ typedef struct {
 } ardb_redis_engine_t;
 ```
 
-### 7.3 Decodificador de Comandos RESP (C11 Core Implementation)
+### 7.3 RESP Command Decoder (C11 Core Implementation)
 ```c
 int ardb_resp_process_command(int client_fd, const char *cmd, size_t argc, char **argv, ardb_redis_engine_t *engine) {
     if (strcasecmp(cmd, "PING") == 0) {
@@ -495,16 +495,16 @@ int ardb_resp_process_command(int client_fd, const char *cmd, size_t argc, char 
 
 ## 8. PROTOCOL LAYER 4: NATIVE SOVEREIGN GRAPH ENGINE & TRAVERSAL ALGEBRA
 
-Para relações altamente conectadas (como a estrutura de permissões do `arauth`, redes de turmas/alunos no ArgonGE ou dependências de pacotes `.arapp`), o ARDB inclui um motor de grafos persistido em disco via adjacency lists:
+For highly connected relations (such as the permission structure of `arauth`, class/student networks in ArgonGE or dependencies of `.arapp` packages), the ARDB includes a graph engine persisted on disk via adjacency lists:
 
-### 8.1 Estrutura Física de Vértices e Arestas
+### 8.1 Physical Structure of Vertices and Edges
 ```c
 #pragma pack(push, 1)
 typedef struct {
-    uint64_t node_id;                            /* ID único do nó */
+    uint64_t node_id;                            /* Unique node ID */
     char     label[32];                          /* Ex: "User", "Turma", "Permission" */
     uint32_t property_len;                       /* Tamanho do JSON de propriedades */
-    uint64_t first_edge_offset;                  /* Ponteiro direto de disco para primeira aresta */
+    uint64_t first_edge_offset;                  /* Direct on-disk pointer to the first edge */
 } ardb_graph_vertex_t;
 
 typedef struct {
@@ -512,57 +512,57 @@ typedef struct {
     uint64_t source_node_id;
     uint64_t target_node_id;
     char     relationship_type[32];              /* Ex: "BELONGS_TO", "HAS_PERMISSION" */
-    uint64_t next_edge_offset;                   /* Ponteiro para próxima aresta na lista */
+    uint64_t next_edge_offset;                   /* Pointer to the next edge in the list */
 } ardb_graph_edge_t;
 #pragma pack(pop)
 ```
 
-### 8.2 Travessia de Relacionamentos em Tempo Constante $O(1)$
-Em vez de executar queries relacionais com múltiplos `JOIN` lentos, a travessia do grafo segue os ponteiros diretos de disco (`first_edge_offset` ➔ `next_edge_offset`), permitindo saltar entre relacionamentos em menos de 10 microssegundos por nó.
+### 8.2 Relationship Traversal in Constant Time $O(1)$
+Instead of executing relational queries with multiple slow `JOIN`s, graph traversal follows the direct disk pointers (`first_edge_offset` ➔ `next_edge_offset`), allowing jumping between relationships in less than 10 microseconds per node.
 
 ---
 
 ## 9. THE MANDATORY TRANSACTION PROVENANCE ENVELOPE (IDENTITY BINDING)
 
-Nenhuma transação SQL ou comando de cache é anônimo no ARDB.
+No SQL transaction or cache command is anonymous in the ARDB.
 
-### 9.1 Mecanismo de Injeção de Contexto
-Quando o cliente abre uma conexão ou submete uma transação, o ARDB exige o preenchimento do contexto de proveniência através de variáveis de sessão ou comentários de protocolo:
+### 9.1 Context Injection Mechanism
+When the client opens a connection or submits a transaction, the ARDB requires the provenance context to be filled in through session variables or protocol comments:
 ```sql
 /* ALRI_PROVENANCE: app="argonge", actor="usr_01HGB65XYZ", tenant="escola-01" */
 SELECT * FROM provas WHERE id = 12;
 ```
-Ou via comando explícito na conexão:
+Or via an explicit command on the connection:
 ```sql
 SET LOCAL alri.app_origin = 'argonge';
 SET LOCAL alri.actor_id = 'usr_01HGB65XYZ';
 SET LOCAL alri.tenant_id = 'escola-01';
 ```
 
-### 9.2 Rejeição de Consultas Desconhecidas
-Se qualquer cliente tentar executar queries sem ter declarado a identidade da aplicação e do ator responsável, o ARDB rejeita imediatamente a operação com o código de erro:
-$$\text{ERRO } 58004: \text{ARDB\_ERR\_UNATTESTED\_QUERY (Transação sem atestação de proveniência)}$$
+### 9.2 Rejection of Unknown Queries
+If any client attempts to execute queries without having declared the identity of the application and of the responsible actor, the ARDB immediately rejects the operation with the error code:
+$$\text{ERROR } 58004: \text{ARDB\_ERR\_UNATTESTED\_QUERY (Transaction without provenance attestation)}$$
 
 ---
 
 ## 10. AST QUERY FIREWALL & MULTI-TENANT NAMESPACE ISOLATION
 
-O módulo `ardb_firewall.c` inspeciona a árvore sintática abstrata (AST) de cada comando SQL antes de autorizar sua execução no motor físico:
+The `ardb_firewall.c` module inspects the abstract syntax tree (AST) of every SQL command before authorizing its execution in the physical engine:
 
-### 10.1 Regras do Firewall Sintático
-1. **Bloqueio de DDL Destrutivo**: Comandos `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`, `ALTER SYSTEM` e `GRANT ALL` são terminados com erro `42501 (Insufficient Privilege)` para conexões normais de apps.
-2. **Injeção Automática de RLS (Row-Level Security)**: Toda query em tabelas multi-tenant recebe a cláusula restritiva injetada no plano de execução:
+### 10.1 Syntactic Firewall Rules
+1. **Destructive DDL Blocking**: The commands `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`, `ALTER SYSTEM` and `GRANT ALL` are terminated with error `42501 (Insufficient Privilege)` for normal app connections.
+2. **Automatic RLS (Row-Level Security) Injection**: Every query on multi-tenant tables receives the restrictive clause injected into the execution plan:
    `WHERE tenant_id = 'escola-01'`
-3. **Isolamento de Namespace por App**:
-   - Uma aplicação só pode acessar tabelas que iniciem com seu prefixo (ex: o app `argonge` só acessa `argonge_*`).
-   - Se o app tentar consultar tabelas do `arauth_*` ou `sc_zerohum_*`, o firewall bloqueia a query antes que ela toque o disco.
+3. **Namespace Isolation per App**:
+   - An application may only access tables that begin with its prefix (e.g.: the `argonge` app only accesses `argonge_*`).
+   - If the app tries to query tables of `arauth_*` or `sc_zerohum_*`, the firewall blocks the query before it touches the disk.
 
-### 10.2 Implementação do AST Validator & Sanitizer em C11
+### 10.2 Implementation of the AST Validator & Sanitizer in C11
 ```c
 int ardb_firewall_inspect_query(const char *raw_sql, const ardb_provenance_context_t *ctx) {
     if (!raw_sql || !ctx) return ARDB_ERR_INVALID_ARGUMENT;
 
-    /* 1. Proibição categórica de DDL destrutivo para conexões comuns */
+    /* 1. Categorical prohibition of destructive DDL for regular connections */
     if (ardb_sql_contains_keyword(raw_sql, "DROP") ||
         ardb_sql_contains_keyword(raw_sql, "TRUNCATE") ||
         ardb_sql_contains_keyword(raw_sql, "ALTER SYSTEM")) {
@@ -572,7 +572,7 @@ int ardb_firewall_inspect_query(const char *raw_sql, const ardb_provenance_conte
         }
     }
 
-    /* 2. Verificação de Isolamento de Namespace de App */
+    /* 2. App namespace isolation check */
     char accessed_table[64];
     if (ardb_sql_extract_target_table(raw_sql, accessed_table, sizeof(accessed_table)) == 0) {
         char expected_prefix[70];
@@ -588,8 +588,8 @@ int ardb_firewall_inspect_query(const char *raw_sql, const ardb_provenance_conte
 }
 ```
 
-### 10.3 Formato das Tabelas de Grupos Compartilhados (Shared Data Spaces)
-Para permitir que dois aplicativos distintos colaborem de forma segura (por exemplo, `sc-zerohum` acessando turmas criadas pelo `argonge`), o ARDB gerencia a tabela de permissões de namespace:
+### 10.3 Format of the Shared Group Tables (Shared Data Spaces)
+To allow two distinct applications to collaborate securely (for example, `sc-zerohum` accessing classes created by `argonge`), the ARDB manages the namespace permission table:
 ```sql
 CREATE TABLE IF NOT EXISTS ardb_shared_namespaces (
     id TEXT PRIMARY KEY,
@@ -605,38 +605,38 @@ CREATE TABLE IF NOT EXISTS ardb_shared_namespaces (
 
 ## 11. TOTAL READ & WRITE FORENSIC AUDITING (IMMUTABLE HASH CHAIN)
 
-O ARDB estabelece o princípio inegociável de que **"nem um READ passa despercebido"**.
+The ARDB establishes the non-negotiable principle that **"not even a single READ goes unnoticed"**.
 
-### 11.1 Registro Forense por Operação
-Toda leitura e mutação é serializada em `storage/ardb/audit.log` com os seguintes campos obrigatórios:
-- `sequence_id`: Número de série sequencial monotônico.
-- `timestamp_nanos`: Timestamp em nanossegundos certificado pelo relógio do kernel.
-- `app_origin`: Nome e assinatura da aplicação chamadora.
-- `actor_id`: Usuário responsável pela ação.
-- `raw_query`: A string original executada.
-- `rows_affected_or_read`: Contagem auditada de linhas processadas.
-- `previous_hash`: Hash SHA-256 da entrada anterior.
-- `current_hash`: Hash SHA-256 do registro atual.
+### 11.1 Forensic Record per Operation
+Every read and mutation is serialized in `storage/ardb/audit.log` with the following mandatory fields:
+- `sequence_id`: Monotonic sequential serial number.
+- `timestamp_nanos`: Timestamp in nanoseconds certified by the kernel clock.
+- `app_origin`: Name and signature of the calling application.
+- `actor_id`: User responsible for the action.
+- `raw_query`: The original string executed.
+- `rows_affected_or_read`: Audited count of processed rows.
+- `previous_hash`: SHA-256 hash of the previous entry.
+- `current_hash`: SHA-256 hash of the current record.
 
-### 11.2 Fórmula Matemática do Hash Encadeado:
+### 11.2 Mathematical Formula of the Chained Hash:
 $$H_N = \text{SHA256}(H_{N-1} \parallel \text{timestamp\_nanos} \parallel \text{app\_origin} \parallel \text{actor\_id} \parallel \text{raw\_query} \parallel \text{rows\_count})$$
 
-A adulteração de qualquer registro histórico quebra a verificação disparada pelo utilitário `alrios ardb audit verify`.
+The tampering of any historical record breaks the verification triggered by the `alrios ardb audit verify` utility.
 
 ---
 
 ## 12. ATOMIC HOT BACKUP ENGINE & AES-256-GCM VAULT EXPORT
 
-O ARDB implementa engine própria de backup a quente sem interrupção de serviço:
+The ARDB implements its own hot backup engine without service interruption:
 
-### 12.1 Procedimento de Snapshot Atômico
-1. O comando `alrios ardb backup create --app <app_name> --encrypted` é acionado.
-2. O motor comuta o arquivo WAL para um buffer secundário delta, congelando o arquivo principal de páginas para leitura segura.
-3. Os blocos de dados são lidos sequencialmente, comprimidos e cifrados via **AES-256-GCM** com chave de cluster de 32 bytes CSPRNG.
-4. É gerado o pacote final `.ardb.bak` acompanhado de manifesto com assinatura Ed25519 do nó.
-5. O checkpoint WAL é finalizado e o sistema retoma o fluxo contínuo.
+### 12.1 Atomic Snapshot Procedure
+1. The command `alrios ardb backup create --app <app_name> --encrypted` is triggered.
+2. The engine switches the WAL file to a secondary delta buffer, freezing the main page file for safe reading.
+3. The data blocks are read sequentially, compressed and encrypted via **AES-256-GCM** with a 32-byte CSPRNG cluster key.
+4. The final `.ardb.bak` package is generated together with a manifest bearing the node's Ed25519 signature.
+5. The WAL checkpoint is finalized and the system resumes the continuous flow.
 
-### 12.2 Formato Físico do Pacote de Backup (`.ardb.bak`)
+### 12.2 Physical Format of the Backup Package (`.ardb.bak`)
 ```
  0                   1                   2                   3
  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
@@ -667,11 +667,11 @@ O ARDB implementa engine própria de backup a quente sem interrupção de servi�
 
 ## 13. HIGH-CONCURRENCY ARCHITECTURE, WAL2 & LOCK-FREE THREADING
 
-Para eliminar o problema de conexões travadas (`SQLITE_BUSY`), o ARDB adota uma arquitetura de concorrência com separação de pipelines:
+To eliminate the problem of locked connections (`SQLITE_BUSY`), the ARDB adopts a concurrency architecture with pipeline separation:
 
-### 13.1 O Pipeline Single-Writer / Multi-Reader (SWMR)
-- **Operações de Leitura (`SELECT`, `GET`)**: Podem ser executadas concorrentemente por até 1024 threads de leitura sem contenção de mutex, lendo diretamente das páginas compartilhadas em memória (`mmap`).
-- **Operações de Escrita (`INSERT`, `UPDATE`, `SET`)**: São enfileiradas em um canal de escrita lock-free dedicado (`Atomic Ring Buffer`) operado por uma única thread escritora mestre, garantindo linearidade estrita e zero deadlocks.
+### 13.1 The Single-Writer / Multi-Reader Pipeline (SWMR)
+- **Read Operations (`SELECT`, `GET`)**: They can be executed concurrently by up to 1024 reader threads without mutex contention, reading directly from the shared pages in memory (`mmap`).
+- **Write Operations (`INSERT`, `UPDATE`, `SET`)**: They are queued in a dedicated lock-free write channel (`Atomic Ring Buffer`) operated by a single master writer thread, guaranteeing strict linearity and zero deadlocks.
 
 ---
 
@@ -699,40 +699,40 @@ typedef enum {
 
 ## 15. RED-TEAM CYBERSEC EVALUATION SUITE & EXPLOITATION VECTORS
 
-O avanço de fase do ARDB exige 100% de sucesso contra a suíte de ataques adversariais do Time 4:
+The phase advancement of the ARDB requires 100% success against Team 4's adversarial attack suite:
 
-### Teste Sec-01: Tentativa de Query Anônima sem Envelope
-- **Vetor**: Cliente dispara queries convencionais via `psql` ou DBeaver sem variáveis de proveniência.
-- **Critério**: O ARDB rejeita 100% das tentativas com erro `ARDB_ERR_UNATTESTED_QUERY`.
+### Test Sec-01: Attempt of Anonymous Query without Envelope
+- **Vector**: Client fires conventional queries via `psql` or DBeaver without provenance variables.
+- **Criterion**: The ARDB rejects 100% of the attempts with error `ARDB_ERR_UNATTESTED_QUERY`.
 
-### Teste Sec-02: Bypass de Firewall via SQL Injection Avançado
-- **Vetor**: Injeção de comentários multiline, strings hexadecimal e stacking queries (`'; DROP TABLE alunos; --`).
-- **Critério**: O AST Firewall intercepta a árvore sintática, normaliza a query e barra o comando destrutivo com erro `42501`.
+### Test Sec-02: Firewall Bypass via Advanced SQL Injection
+- **Vector**: Injection of multiline comments, hexadecimal strings and stacking queries (`'; DROP TABLE alunos; --`).
+- **Criterion**: The AST Firewall intercepts the syntax tree, normalizes the query and bars the destructive command with error `42501`.
 
-### Teste Sec-03: Fuzzing Concorrente nas Portas 5432, 3306 e 6379
-- **Vetor**: Disparo contínuo de 1.000.000 de pacotes corrompidos simultâneos via AFL++.
-- **Critério**: Zero crashes, zero segmentation faults e zero memory leaks auditados com ASan.
+### Test Sec-03: Concurrent Fuzzing on Ports 5432, 3306 and 6379
+- **Vector**: Continuous firing of 1,000,000 simultaneous corrupted packets via AFL++.
+- **Criterion**: Zero crashes, zero segmentation faults and zero memory leaks audited with ASan.
 
-### Teste Sec-04: Exfiltração Silenciosa de Dados (Audit Bypass)
-- **Vetor**: Submissão de comandos `SELECT` usando cursores assíncronos e paginação rápida para tentar ler registros sem gerar entradas no audit log.
-- **Critério**: Cada linha lida deve ser exatamente contabilizada em `rows_affected_or_read`. Qualquer divergência reprova a build.
+### Test Sec-04: Silent Data Exfiltration (Audit Bypass)
+- **Vector**: Submission of `SELECT` commands using asynchronous cursors and fast pagination to try to read records without generating entries in the audit log.
+- **Criterion**: Every row read must be exactly accounted for in `rows_affected_or_read`. Any divergence fails the build.
 
-### Teste Sec-05: Ataque de Tampering no Arquivo de Log
-- **Vetor**: Alteração de 1 byte no arquivo `storage/ardb/audit.log` via edição binária direta.
-- **Critério**: O comando `alrios ardb audit verify` deve falhar imediatamente identificando o offset exato adulterado.
+### Test Sec-05: Tampering Attack on the Log File
+- **Vector**: Alteration of 1 byte in the `storage/ardb/audit.log` file via direct binary editing.
+- **Criterion**: The command `alrios ardb audit verify` must fail immediately, identifying the exact tampered offset.
 
 ---
 
 ## 17. PHYSICAL STORAGE ENGINE DETAILS: WAL2 REPLICATION & PAGE BUFFER POOL
 
-Para atender a cenários de gravação contínua sem colapso de I/O em discos NVMe ou SATA tradicionais, o ARDB divide o armazenamento físico em três arquivos de sistema por aplicação:
-- `data.db`: Arquivo principal estruturado em páginas alinhadas de 4096 bytes.
-- `data.db-wal`: Buffer circular de log para escritas rápidas sequenciais.
-- `data.db-shm`: Índice de memória compartilhada mapeado via `mmap` para leitura lock-free.
+To meet continuous write scenarios without I/O collapse on NVMe disks or traditional SATA disks, the ARDB divides physical storage into three system files per application:
+- `data.db`: Main file structured in aligned pages of 4096 bytes.
+- `data.db-wal`: Circular log buffer for fast sequential writes.
+- `data.db-shm`: Shared memory index mapped via `mmap` for lock-free reading.
 
-### 17.1 Estrutura C11 do Page Buffer Pool
+### 17.1 C11 Structure of the Page Buffer Pool
 ```c
-#define ARDB_BUFFER_POOL_PAGES 16384U /* 64 MB de Cache de Páginas em RAM */
+#define ARDB_BUFFER_POOL_PAGES 16384U /* 64 MB page cache in RAM */
 
 typedef struct ardb_page_frame {
     uint32_t page_id;
@@ -763,7 +763,7 @@ int ardb_page_read(ardb_buffer_pool_t *pool, int fd, uint32_t page_id, uint8_t *
     }
     pthread_rwlock_unlock(&pool->pool_lock);
 
-    /* Page Miss: Lê do disco via pread atômico */
+    /* Page miss: read from disk via atomic pread */
     pthread_rwlock_wrlock(&pool->pool_lock);
     uint32_t victim = ardb_select_lru_victim(pool);
     if (pool->frames[victim].is_dirty) {
@@ -784,29 +784,29 @@ int ardb_page_read(ardb_buffer_pool_t *pool, int fd, uint32_t page_id, uint8_t *
 
 ## 18. AST QUERY NORMALIZATION & SQL TOKEN PARSER INVARIANTS
 
-O analisador sintático do ARDB converte tokens SQL brutos em uma estrutura de comando normalizada antes da validação do firewall:
+The ARDB syntax analyzer converts raw SQL tokens into a normalized command structure before firewall validation:
 
-### 18.1 Tabela de Gramática de Comandos Reconhecidos
-| Verbo SQL | Classificação | Requisito de Permissão ARDB | Auditoria |
+### 18.1 Grammar Table of Recognized Commands
+| SQL Verb | Classification | ARDB Permission Requirement | Auditing |
 |---|---|---|---|
-| `SELECT` | Leitura (Read) | Leitura de Tabela concedida ao App | Gera log com contagem exata de linhas |
-| `INSERT` | Escrita (Mutação) | Escrita de Tabela concedida ao App | Gera log com hash do delta gravado |
-| `UPDATE` | Escrita (Mutação) | Escrita de Tabela concedida ao App | Gera log com valores antigos e novos |
-| `DELETE` | Escrita (Mutação) | Escrita de Tabela concedida ao App | Gera log com contagem de exclusões |
-| `CREATE TABLE` | DDL Estrutural | Apenas em Modo Provisionamento/Admin | Gera log estrutural de schema |
-| `DROP / TRUNCATE`| DDL Destrutivo | **BLOQUEADO CATEGORICAMENTE (42501)**| Gera alerta de segurança imediato |
+| `SELECT` | Read | Table Read granted to the App | Generates log with exact row count |
+| `INSERT` | Write (Mutation) | Table Write granted to the App | Generates log with hash of the written delta |
+| `UPDATE` | Write (Mutation) | Table Write granted to the App | Generates log with old and new values |
+| `DELETE` | Write (Mutation) | Table Write granted to the App | Generates log with deletion count |
+| `CREATE TABLE` | Structural DDL | Only in Provisioning/Admin Mode | Generates structural schema log |
+| `DROP / TRUNCATE`| Destructive DDL | **CATEGORICALLY BLOCKED (42501)**| Generates immediate security alert |
 
-### 18.2 Injeção de Contexto de Linha (RLS Injection Algorithm)
+### 18.2 Row Context Injection (RLS Injection Algorithm)
 ```text
 FUNCTION RewriteQueryWithTenant(RawSQL, TenantID):
-    1. Parsear RawSQL e identificar a cláusula WHERE.
-    2. SE a query é SELECT, UPDATE ou DELETE:
-           SE existe cláusula WHERE:
+    1. Parse RawSQL and identify the WHERE clause.
+    2. IF the query is SELECT, UPDATE or DELETE:
+           IF a WHERE clause exists:
                QueryReescrita = RawSQL + " AND (tenant_id = '" + TenantID + "')"
-           SENÃO:
+           ELSE:
                QueryReescrita = RawSQL + " WHERE (tenant_id = '" + TenantID + "')"
-    3. SE a query é INSERT:
-           Injetar a coluna 'tenant_id' e o valor TenantID no bloco de parâmetros.
+    3. IF the query is INSERT:
+Inject the 'tenant_id' column and the TenantID value into the parameter block.
     4. RETORNAR QueryReescrita
 ```
 
@@ -814,15 +814,15 @@ FUNCTION RewriteQueryWithTenant(RawSQL, TenantID):
 
 ## 19. RECOVERY TIME OBJECTIVE (RTO) & RECOVERY POINT OBJECTIVE (RPO)
 
-Para garantir conformidade de nível bancário e de defesa:
-- **RPO (Recovery Point Objective)**: **$\le 0$ segundos**. Toda transação comitada gera flush no arquivo WAL2 antes do retorno `CommandComplete` ao cliente. Quedas repentinas de energia elétrica ou restarts forçados do servidor reproduzem os logs do WAL2 durante o boot em menos de 100 milissegundos.
-- **RTO (Recovery Time Objective)**: **$< 2$ segundos**. O tempo necessário para restaurar um banco a partir do backup cifrado `.ardb.bak` não excede 2 segundos para bases com até 10 GB de dados, utilizando descompressão paralela e cópia atômica `ReplaceFileW` / `rename()`.
+To guarantee banking-level and defense-level compliance:
+- **RPO (Recovery Point Objective)**: **$\le 0$ seconds**. Every committed transaction generates a flush to the WAL2 file before the `CommandComplete` return to the client. Sudden electrical power failures or forced server restarts replay the WAL2 logs during boot in less than 100 milliseconds.
+- **RTO (Recovery Time Objective)**: **$< 2$ seconds**. The time required to restore a database from the encrypted `.ardb.bak` backup does not exceed 2 seconds for databases with up to 10 GB of data, using parallel decompression and atomic copy `ReplaceFileW` / `rename()`.
 
 ---
 
 ## 20. CLIENT LIBRARIES & MULTI-LANGUAGE CONNECTION BLUEPRINTS
 
-### 20.1 Conexão Padrão via PostgreSQL Client (Node.js / TypeORM)
+### 20.1 Standard Connection via PostgreSQL Client (Node.js / TypeORM)
 ```typescript
 import { DataSource } from 'typeorm';
 
@@ -835,13 +835,13 @@ export const AppDataSource = new DataSource({
   database: 'argonge',
   synchronize: false,
   extra: {
-    // Injeção de proveniência na sessão:
+    // Provenance injection into the session:
     options: '-c alri.app_origin=argonge -c alri.actor_id=usr_01HGB...'
   }
 });
 ```
 
-### 20.2 Conexão Padrão via Redis Client (ioredis)
+### 20.2 Standard Connection via Redis Client (ioredis)
 ```typescript
 import Redis from 'ioredis';
 
@@ -851,11 +851,11 @@ const redis = new Redis({
   password: 'token_atestado_argonge'
 });
 
-// Cache com expiração TTL em microssegundos:
+// Cache with TTL expiration in microseconds:
 await redis.set('session:usr_42', JSON.stringify({ role: 'professor' }), 'EX', 3600);
 ```
 
-### 16.3 Conexão Direta em C11 via Native Storage HAL (`libardb.h`)
+### 16.3 Direct Connection in C11 via Native Storage HAL (`libardb.h`)
 ```c
 #ifndef LIBARDB_H
 #define LIBARDB_H
@@ -886,7 +886,7 @@ void ardb_disconnect(ardb_conn_t *conn);
 #endif /* LIBARDB_H */
 ```
 
-### 16.4 Exemplo de Uso em C11 pelo Backend do ArgonGE
+### 16.4 Usage Example in C11 by the ArgonGE Backend
 ```c
 #include "libardb.h"
 #include <stdio.h>
@@ -894,7 +894,7 @@ void ardb_disconnect(ardb_conn_t *conn);
 int main(void) {
     ardb_conn_t *db = ardb_connect_local("argonge", "alri_live_tok_991823");
     if (!db) {
-        fprintf(stderr, "Erro ao conectar ao ARDB local\n");
+        fprintf(stderr, "Error connecting to the local ARDB\n");
         return 1;
     }
 
@@ -902,7 +902,8 @@ int main(void) {
     int rc = ardb_exec_sql(db, "usr_01HGB65XYZ", "escola-01",
                            "SELECT id, nome FROM argonge_turmas WHERE ativa = 1", &res);
     if (rc == 0) {
-        printf("Turmas carregadas com proveniência atestada: %d linhas\n", res.row_count);
+        printf("Classes loaded with attested provenance: %d rows
+", res.row_count);
         ardb_free_result(&res);
     }
 
@@ -915,36 +916,36 @@ int main(void) {
 
 ## 22. MATHEMATICAL PROOFS: HASH-CHAIN IMMUTABILITY & MERKLE COMPLETENESS
 
-Para certificação em normas de auditoria e custódia militar (Common Criteria EAL4+ / ISO 27001 / SOC 2 Type II):
+For certification under auditing and military custody standards (Common Criteria EAL4+ / ISO 27001 / SOC 2 Type II):
 
-### 22.1 Encadeamento Estrito de Hash
-O log de auditoria `audit.log` constitui uma lista linear criptograficamente ligada. Cada bloco $B_k$ satisfaz a relação de recorrência:
+### 22.1 Strict Hash Chaining
+The audit log `audit.log` constitutes a cryptographically linked linear list. Each block $B_k$ satisfies the recurrence relation:
 $$B_k = \{ k, T_k, A_k, U_k, Q_k, R_k, H_{k-1}, H_k \}$$
-Onde:
+Where:
 $$H_k = \text{SHA256}(H_{k-1} \parallel k \parallel T_k \parallel A_k \parallel U_k \parallel Q_k \parallel R_k)$$
-Seja um adversário que tente substituir $Q_j$ por $Q'_j$ para $j < n$. Para que o arquivo permaneça íntegro no instante atual $n$, ele deve calcular uma sequência de colisões:
+Let there be an adversary that attempts to replace $Q_j$ with $Q'_j$ for $j < n$. For the file to remain intact at the current instant $n$, it must compute a sequence of collisions:
 $$H'_j = \text{SHA256}(H_{j-1} \parallel j \parallel T_j \parallel A_j \parallel U_j \parallel Q'_j \parallel R_j)$$
 $$H'_k = \text{SHA256}(H'_{k-1} \parallel \dots) \quad \forall k \in [j+1, n]$$
-Tal ataque é formalmente reduzido à resistência à segunda pré-imagem da primitiva SHA-256:
-$$\text{Complexidade de Ataque} = \mathcal{O}(2^{256})$$
-Portanto, a detecção de adulteração em qualquer ponto da história do banco de dados é garantida com probabilidade $1 - 2^{-256}$.
+Such an attack is formally reduced to the second pre-image resistance of the SHA-256 primitive:
+$$\text{Attack Complexity} = \mathcal{O}(2^{256})$$
+Therefore, the detection of tampering at any point in the database history is guaranteed with probability $1 - 2^{-256}$.
 
 ---
 
 ## 23. OPERATIONAL DISASTER RECOVERY & CHECKSUM VERIFICATION MANUAL
 
-### 23.1 Procedimento Forense de Verificação com `alrios ardb audit verify`
+### 23.1 Forensic Verification Procedure with `alrios ardb audit verify`
 ```bash
-# Executa a validação de todos os blocos desde a gênese até o último comando:
+# Runs validation of every block from genesis to the last command:
 alrios ardb audit verify --app argonge
 
-# Exemplo de Saída em Ambiente Saudável:
+# Sample Output in a Healthy Environment:
 # [ARDB-AUDIT] Verifying hash-chain for app: argonge
 # [ARDB-AUDIT] Scanned 1,489,203 blocks.
 # [ARDB-AUDIT] Sequence: 1 to 1489203.
 # [ARDB-AUDIT] INTEGRITY VERIFIED: ZERO TAMPERING DETECTED (Chain OK)
 
-# Exemplo de Saída em Caso de Ataque/Adulteração:
+# Sample Output in Case of Attack/Tampering:
 # [ARDB-AUDIT] CRITICAL: HASH MISMATCH AT BLOCK 140212!
 # [ARDB-AUDIT] Expected: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 # [ARDB-AUDIT] Stored:   4a89fb12093ea8c771b9d090123efab0912837bc901a8b291823719823ab0912
@@ -955,28 +956,28 @@ alrios ardb audit verify --app argonge
 
 ## 24. HARDWARE TELEMETRY & PHYSICAL STORAGE MONITORING PROTOCOL
 
-Para operação em ambientes de infraestrutura de missão crítica (Tier 3), o ARDB inclui telemetria contínua de I/O e desgaste de disco:
+For operation in mission-critical infrastructure environments (Tier 3), the ARDB includes continuous I/O and disk wear telemetry:
 
-### 24.1 Métricas de Baixo Nível Emitidas por Segundo
-- `ardb.io.wal_sync_latency_ns`: Latência de `fsync` em nanossegundos para gravação sequencial no WAL2.
-- `ardb.io.page_cache_hit_ratio`: Taxa percentual de acerto no Page Buffer Pool (deve ser $\ge 98.5\%$).
-- `ardb.io.active_connections`: Total de conexões ativas simultâneas distribuídas entre PGWire, MySQL e RESP.
-- `ardb.security.unattested_queries_blocked`: Contador de violações de proveniência descartadas pelo firewall.
-- `ardb.security.cross_tenant_attempts`: Contador de tentativas de violação de RLS e namespace.
+### 24.1 Low-Level Metrics Emitted per Second
+- `ardb.io.wal_sync_latency_ns`: `fsync` latency in nanoseconds for sequential writing to WAL2.
+- `ardb.io.page_cache_hit_ratio`: Percentage hit rate in the Page Buffer Pool (must be $\ge 98.5\%$).
+- `ardb.io.active_connections`: Total simultaneous active connections distributed among PGWire, MySQL and RESP.
+- `ardb.security.unattested_queries_blocked`: Counter of provenance violations discarded by the firewall.
+- `ardb.security.cross_tenant_attempts`: Counter of RLS and namespace violation attempts.
 
 ---
 
 ## 25. SOVEREIGN EXTENSIONS & MULTI-NODE SYNCHRONIZATION BLUEPRINT
 
-Embora o ARDB opere de forma autônoma e embutida em cada nó ALRIOS, ele suporta replicação unidirecional criptografada para alta disponibilidade:
+Although the ARDB operates autonomously and embedded in each ALRIOS node, it supports encrypted unidirectional replication for high availability:
 
-### 25.1 Protocolo de Streaming de WAL Criptografado
-- O nó primário transmite frames do arquivo WAL2 através de uma conexão TLS 1.3 / mTLS diretamente para nós de réplica de leitura.
-- O payload de cada frame é autenticado com tag HMAC-SHA256 utilizando a chave do cluster.
-- As réplicas aplicam os deltas em modo estritamente `READ-ONLY`, fornecendo redundância geográfica sem risco de bifurcação de estado (Split-Brain Prevention).
+### 25.1 Encrypted WAL Streaming Protocol
+- The primary node transmits frames from the WAL2 file through a TLS 1.3 / mTLS connection directly to read replica nodes.
+- The payload of each frame is authenticated with an HMAC-SHA256 tag using the cluster key.
+- The replicas apply the deltas in strictly `READ-ONLY` mode, providing geographic redundancy without risk of state bifurcation (Split-Brain Prevention).
 
-### 25.2 Resolução de Conflitos e Invariantes de Réplica
-A réplica que receber um frame WAL fora de ordem sequencial (`wal_sequence_id != expected_next`) rejeita o payload imediatamente, interrompe a conexão TCP e entra em estado de quarentena:
+### 25.2 Conflict Resolution and Replica Invariants
+A replica that receives a WAL frame out of sequential order (`wal_sequence_id != expected_next`) rejects the payload immediately, interrupts the TCP connection and enters a quarantine state:
 ```text
 REPLICA: [ERROR] Frame sequence gap detected! Expected: 1045, Received: 1047.
 REPLICA: Halting stream. Requesting full snapshot re-sync from primary node.
@@ -986,13 +987,13 @@ REPLICA: Halting stream. Requesting full snapshot re-sync from primary node.
 
 ## 26. DETERMINISTIC BUILD, PACKAGING & HOMOLOGATION CHECKLIST
 
-Antes de promover o código para a branch de release:
-1. `ninja -C build-linux` compila 100% limpo sem warnings com `-std=c11 -Wall -Wextra -Wpedantic -Werror`.
-2. `python3 scripts/gates/banned_apis.py` passa sem nenhuma ocorrência de funções proibidas (`strcpy`, `sprintf`, `system`, etc.).
-3. Todos os testes destrutivos do Red Team passam com 100% de eficácia comprovada.
-4. O pacote `.arapp` é empacotado pelo `armake` e assinado pela cadeia de release oficial.
-5. Validação com Valgrind Memcheck confirma **0 bytes vazados (definitely lost: 0, indirectly lost: 0)**.
-6. A suíte atende integralmente ao patamar de especificação SDD governamental e ao rigor de densidade formal (> 1.000 linhas).
+Before promoting the code to the release branch:
+1. `ninja -C build-linux` compiles 100% clean without warnings with `-std=c11 -Wall -Wextra -Wpedantic -Werror`.
+2. `python3 scripts/gates/banned_apis.py` passes without any occurrence of forbidden functions (`strcpy`, `sprintf`, `system`, etc.).
+3. All destructive Red Team tests pass with 100% proven effectiveness.
+4. The `.arapp` package is packaged by `armake` and signed by the official release chain.
+5. Validation with Valgrind Memcheck confirms **0 bytes leaked (definitely lost: 0, indirectly lost: 0)**.
+6. The suite fully complies with the government SDD specification threshold and with the rigor of formal density (> 1,000 lines).
 
 
 
